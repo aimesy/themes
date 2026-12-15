@@ -504,6 +504,25 @@ body.amyc-has-public-records-footer {
   }
 }
 
+/* Court viewers include a fixed Terms link before the shared notice.
+   Their inline stacking order predates the full-width contact footer. */
+body.amyc-has-public-records-footer > footer[aria-label="Terms"] {
+  z-index: calc(var(--amyc-public-records-footer-z, 80) + 1) !important;
+  bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+footer[aria-label="Terms"] ~ .amyc-public-records-footer {
+  padding-inline: max(3.5rem, 56px);
+}
+
+@media (max-width: 620px) {
+  footer[aria-label="Terms"] ~ .amyc-public-records-footer {
+    padding-top: 0.2rem;
+    padding-bottom: calc(0.2rem + env(safe-area-inset-bottom, 0px));
+    padding-left: 0.55rem;
+  }
+}
+
 .theme-panel {
   position: absolute;
   top: calc(100% + 0.26rem);

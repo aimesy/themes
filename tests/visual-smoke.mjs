@@ -175,6 +175,41 @@ async function publicRecordsFooterAudit(page) {
   });
 }
 
+// Viewer pages already have a fixed Terms link when the shared notice mounts.
+async function checkViewerFooters(page) {
+  const issues = [];
+  const viewport = page.viewportSize();
+  await page.evaluate(() => {
+    const terms = document.createElement("footer");
+    terms.setAttribute("aria-label", "Terms");
+    terms.style.cssText = "position:fixed;right:.75rem;bottom:.5rem;z-index:80;font:11px/1.2 system-ui,sans-serif;opacity:.58";
+    terms.innerHTML = '<a href="https://amyc.us/terms">T&amp;Cs</a>';
+    document.body.insertBefore(terms, document.querySelector(".amyc-public-records-footer"));
+  });
+  try {
+    for (const width of [1024, 621, 390, 320]) {
+      await page.setViewportSize({ width, height: viewport.height });
+      const valid = await page.evaluate(() => {
+        const terms = document.querySelector('footer[aria-label="Terms"] a');
+        const contact = document.querySelector(".amyc-public-records-footer a");
+        const exposed = (el) => {
+          const rect = el.getBoundingClientRect();
+          return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === el;
+        };
+        const notice = contact.parentElement.getBoundingClientRect();
+        return exposed(terms) && exposed(contact)
+          && terms.getBoundingClientRect().left >= contact.getBoundingClientRect().right
+          && notice.height <= parseFloat(getComputedStyle(document.body).paddingBottom) + 1;
+      });
+      if (!valid) issues.push(`Terms and contact links overlap or are obscured at ${width}px`);
+    }
+  } finally {
+    await page.evaluate(() => document.querySelector('footer[aria-label="Terms"]').remove());
+    await page.setViewportSize(viewport);
+  }
+  return issues;
+}
+
 async function themeControlsAudit(page) {
   await page.evaluate(() => {
     localStorage.clear();
@@ -403,6 +438,7 @@ try {
   ) {
     failures.push(`Public records footer failed: ${JSON.stringify(footer)}`);
   }
+  failures.push(...await checkViewerFooters(page));
   failures.push(...await labelAudit(page));
   await themeControlsAudit(page);
   await fontControlsAudit(page);
